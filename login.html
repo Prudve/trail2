@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusConnect - Student Login</title>
+    <style>
+        /* --- STUDENT PRO THEME --- */
+        body { 
+            background-color: #0d1117; 
+            color: #e6edf3; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0; 
+        }
+
+        .container { 
+            background: #161b22; 
+            padding: 40px; 
+            border-radius: 12px; 
+            border: 1px solid #30363d; 
+            width: 360px; 
+            text-align: center; 
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5); 
+        }
+
+        h1 { 
+            color: #58a6ff; 
+            margin-bottom: 30px; 
+            font-size: 1.8em; 
+            letter-spacing: 1px; 
+        }
+
+        input { 
+            width: 100%; 
+            padding: 12px; 
+            margin: 8px 0; 
+            background: #0d1117; 
+            border: 1px solid #30363d; 
+            color: white; 
+            border-radius: 6px; 
+            outline: none; 
+            box-sizing: border-box; /* Ensures padding doesn't widen the box */
+            transition: border-color 0.2s;
+        }
+
+        input:focus { 
+            border-color: #58a6ff; 
+        }
+
+        button { 
+            width: 100%; 
+            padding: 12px; 
+            background: #238636; 
+            color: white; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            font-size: 16px; 
+            margin-top: 20px; 
+            transition: background 0.2s; 
+        }
+
+        button:hover { 
+            background: #2ea043; 
+        }
+
+        .link { 
+            margin-top: 20px; 
+            color: #58a6ff; 
+            cursor: pointer; 
+            font-size: 0.9em; 
+            text-decoration: none; 
+            display: inline-block;
+        }
+
+        .link:hover { 
+            text-decoration: underline; 
+        }
+
+        .hidden { 
+            display: none; 
+        }
+
+        p {
+            color: #8b949e;
+            font-size: 0.9em;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-box" class="container">
+        <h1>CampusConnect</h1>
+        <input type="text" id="l_user" placeholder="Username">
+        <input type="password" id="l_pass" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <div class="link" onclick="show('signup')">New Student? Sign Up Here</div>
+    </div>
+
+    <div id="signup-box" class="container hidden">
+        <h1 style="color:#2ea043">Sign Up</h1>
+        <input type="text" id="s_email" placeholder="Email (@student.nitw.ac.in)">
+        <input type="text" id="s_phone" placeholder="Phone Number (For Contact)">
+        <input type="text" id="s_user" placeholder="Create Username">
+        <input type="password" id="s_pass" placeholder="Create Password">
+        <button onclick="signup()">Send OTP</button>
+        <div class="link" onclick="show('login')">Back to Login</div>
+    </div>
+
+    <div id="otp-box" class="container hidden">
+        <h1 style="color:#d29922">Verify Email</h1>
+        <p>We have sent a 6-digit code to your NITW email.</p>
+        <input type="text" id="otp_input" placeholder="Enter Email OTP" style="text-align:center; letter-spacing: 2px;">
+        <button onclick="verify()">Verify & Create Account</button>
+        <div class="link" onclick="show('signup')">Resend OTP</div>
+    </div>
+
+    <script>
+        // Switch between forms
+        function show(id) {
+            document.querySelectorAll('.container').forEach(el => el.classList.add('hidden'));
+            document.getElementById(id + '-box').classList.remove('hidden');
+        }
+
+        async function signup() {
+            let email = document.getElementById('s_email').value;
+            let phone = document.getElementById('s_phone').value;
+            let username = document.getElementById('s_user').value;
+            let password = document.getElementById('s_pass').value;
+
+            if(!email.includes('@student.nitw.ac.in')) {
+                alert("Only @student.nitw.ac.in emails are allowed.");
+                return;
+            }
+
+            if(phone.length < 10) {
+                alert("Please enter a valid phone number.");
+                return;
+            }
+
+            let res = await fetch('/api/signup', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email, phone, username, password})
+            });
+            let data = await res.json();
+            
+            if(res.ok) {
+                show('otp'); // Go to OTP screen
+            } else {
+                alert(data.error);
+            }
+        }
+
+        async function verify() {
+            let otp = document.getElementById('otp_input').value;
+            let res = await fetch('/api/verify', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({otp})
+            });
+            let data = await res.json();
+
+            if(res.ok) {
+                alert("Account Created Successfully! Please Login.");
+                show('login');
+            } else {
+                alert(data.error);
+            }
+        }
+
+        async function login() {
+            let username = document.getElementById('l_user').value;
+            let password = document.getElementById('l_pass').value;
+
+            let res = await fetch('/api/login', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username, password})
+            });
+
+            if(res.ok) {
+                location.reload(); // Reloads page -> Server redirects to Dashboard
+            } else {
+                alert("Invalid Username or Password");
+            }
+        }
+    </script>
+</body>
+</html>

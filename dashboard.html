@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CampusConnect Dashboard</title>
+    <style>
+        /* --- STUDENT STYLE: CLEAN DARK MODE --- */
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0d1117; color: #e6edf3; display: flex; height: 100vh; }
+        
+        /* SIDEBAR */
+        .sidebar { width: 260px; background: #161b22; border-right: 1px solid #30363d; display: flex; flex-direction: column; padding: 25px; box-shadow: 2px 0 10px rgba(0,0,0,0.3); }
+        .sidebar h2 { color: #58a6ff; margin-bottom: 40px; font-size: 1.5em; letter-spacing: 1px; }
+        .menu-item { padding: 12px 15px; cursor: pointer; border-radius: 6px; margin-bottom: 8px; color: #8b949e; transition: all 0.2s; font-weight: 500; }
+        .menu-item:hover { background: #21262d; color: #fff; transform: translateX(5px); }
+        .active { background: #1f6feb !important; color: white !important; }
+        .logout { margin-top: auto; color: #f85149; border: 1px solid #f85149; text-align: center; }
+        .logout:hover { background: #f85149; color: white; }
+
+        /* CONTENT AREA */
+        .content { flex: 1; padding: 50px; overflow-y: auto; scroll-behavior: smooth; }
+        h1 { border-bottom: 2px solid #30363d; padding-bottom: 10px; margin-bottom: 20px; font-size: 1.8em; }
+
+        /* CARDS */
+        .card { 
+            background: #161b22; 
+            border: 1px solid #30363d; 
+            padding: 20px; 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-3px); border-color: #58a6ff; }
+        .card h3 { margin-top: 0; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* TAGS & PRICE */
+        .tag { background: #238636; color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.75em; letter-spacing: 0.5px; }
+        .tag-rent { background: #1f6feb; }
+        .tag-wanted { background: #d29922; color: black; }
+        .price { font-size: 1.4em; font-weight: bold; color: #2ea043; margin: 10px 0; }
+
+        /* BUTTONS & INPUTS */
+        input, select, textarea { background: #0d1117; border: 1px solid #30363d; color: white; padding: 12px; width: 100%; margin-bottom: 15px; border-radius: 6px; outline: none; }
+        input:focus { border-color: #58a6ff; }
+        
+        button { background: #238636; color: white; padding: 10px 20px; border: none; cursor: pointer; border-radius: 6px; font-weight: bold; transition: background 0.2s; }
+        button:hover { background: #2ea043; }
+        .btn-req { background: #1f6feb; width: 100%; margin-top: 10px; }
+        .btn-req:hover { background: #3a8bfd; }
+        .btn-reject { background: #da3633; margin-left: 10px; }
+
+        .disclaimer { background: rgba(210, 153, 34, 0.15); color: #e3b341; padding: 15px; border: 1px solid #d29922; border-radius: 6px; margin-bottom: 20px; font-size: 0.9em; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>CampusConnect</h2>
+        <div class="menu-item active" onclick="loadItems('home')">🏠 Home</div>
+        <div class="menu-item" onclick="loadItems('rent')">🚲 Rent</div>
+        <div class="menu-item" onclick="loadItems('buy')">🛒 Buy / Sell</div>
+        <div class="menu-item" onclick="loadItems('wanted')">📢 Requests</div>
+        <div class="menu-item" onclick="renderPostForm()">➕ Post Item</div>
+        <div class="menu-item" onclick="loadAccount()">👤 My Account</div>
+        <a href="/logout" style="text-decoration:none"><div class="menu-item logout">Logout</div></a>
+    </div>
+
+    <div class="content" id="main-content"></div>
+
+    <script>
+        let currentUser = "{{ username }}";
+
+        async function loadItems(type) {
+            // Highlight Menu
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+
+            let res = await fetch(`/api/items?type=${type}`);
+            let items = await res.json();
+            
+            let title = type === 'wanted' ? "Requested Items" : type.charAt(0).toUpperCase() + type.slice(1) + " Items";
+            let html = `<h1>${title}</h1>`;
+
+            if(type !== 'wanted' && type !== 'home') {
+                html += `<div class="disclaimer">⚠️ <strong>Safety Notice:</strong> Always meet fellow students in public areas (Library, Canteen). Do not transfer money online before verifying the item.</div>`;
+            }
+
+            if(items.length === 0) html += "<p style='color:#8b949e; font-style:italic;'>No items found in this category.</p>";
+
+            items.forEach(item => {
+                let badgeClass = item.category === 'Rent' ? 'tag-rent' : item.category === 'Wanted' ? 'tag-wanted' : 'tag';
+                let btn = item.owner !== currentUser ? `<button class="btn-req" onclick="requestItem(${item.id})">Request Contact</button>` : '';
+                
+                html += `
+                    <div class="card">
+                        <h3>${item.name} <span class="tag ${badgeClass}">${item.category}</span></h3>
+                        <p style="color:#8b949e; font-size:0.9em">${item.description || 'No description provided.'}</p>
+                        <div class="price">₹${item.price}</div>
+                        <p style="font-size:0.8em; margin-bottom:0">Posted by: <strong>${item.owner}</strong></p>
+                        ${btn}
+                    </div>`;
+            });
+            document.getElementById('main-content').innerHTML = html;
+        }
+
+        async function requestItem(id) {
+            if(!confirm("Are you sure? By clicking OK, you agree to contact the owner directly.")) return;
+            
+            let res = await fetch('/api/make_request', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({item_id: id})
+            });
+            let data = await res.json();
+            alert(data.message || data.error);
+        }
+
+        async function loadAccount() {
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+
+            let res = await fetch('/api/my_requests');
+            let data = await res.json();
+            
+            let html = `<h1>My Dashboard</h1>`;
+
+            // INCOMING REQUESTS
+            html += `<h3 style="color:#58a6ff; margin-top:30px">🔻 Requests Received</h3>`;
+            if(data.incoming.length === 0) html += "<p style='color:#8b949e'>No one has requested your items yet.</p>";
+
+            data.incoming.forEach(req => {
+                let action = "";
+                if(req.status === 'Pending') {
+                    action = `
+                        <div style="margin-top:10px">
+                            <button onclick="handle(${req.id}, ${req.item_id}, 'Accepted')">Accept & Sell</button>
+                            <button class="btn-reject" onclick="handle(${req.id}, ${req.item_id}, 'Rejected')">Reject</button>
+                        </div>`;
+                } else if(req.status === 'Accepted') {
+                    action = `<div class="disclaimer" style="margin-top:10px">✅ <strong>Accepted!</strong><br>Buyer Contact: ${req.contact}<br>Item marked as SOLD.</div>`;
+                } else {
+                    action = `<p style="color:#da3633; margin-top:10px">Rejected</p>`;
+                }
+
+                html += `<div class="card"><p><strong>${req.requester}</strong> wants to buy your <strong>${req.name}</strong></p>${action}</div>`;
+            });
+
+            // OUTGOING REQUESTS
+            html += `<h3 style="color:#58a6ff; margin-top:40px">🔺 My Sent Requests</h3>`;
+            data.outgoing.forEach(req => {
+                let info = "";
+                if(req.status === 'Accepted') info = `<div class="disclaimer" style="margin-top:10px; border-color:#2ea043; color:#2ea043; background:rgba(46,160,67,0.1)">🎉 <strong>Request Accepted!</strong><br>Owner Contact: ${req.contact}<br>Please call them to arrange a meeting.</div>`;
+                else if(req.status === 'Rejected') info = `<p style="color:#da3633">Owner rejected your request.</p>`;
+                else info = `<p style="color:#d29922">Waiting for owner approval...</p>`;
+
+                html += `<div class="card"><p>You requested: <strong>${req.name}</strong></p>${info}</div>`;
+            });
+
+            document.getElementById('main-content').innerHTML = html;
+        }
+
+        async function handle(req_id, item_id, status) {
+            await fetch('/api/handle_request', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({req_id, item_id, status}) 
+            });
+            loadAccount(); // Reload to show changes
+        }
+
+        function renderPostForm() {
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.getElementById('main-content').innerHTML = `
+                <h1>Post New Item</h1>
+                <div class="card" style="max-width:500px">
+                    <label>Category</label>
+                    <select id="cat">
+                        <option value="Rent">Rent (I want to rent this out)</option>
+                        <option value="Buy">Sell (I want to sell this)</option>
+                        <option value="Wanted">Request (I want to find this)</option>
+                    </select>
+                    
+                    <label>Item Name</label>
+                    <input id="name" placeholder="e.g. Scientific Calculator">
+                    
+                    <label>Price (₹)</label>
+                    <input id="price" type="number" placeholder="e.g. 500">
+                    
+                    <label>Description</label>
+                    <textarea id="desc" rows="3" placeholder="Condition, Model, Age..."></textarea>
+                    
+                    <button style="width:100%" onclick="postItem()">Submit Listing</button>
+                </div>`;
+        }
+
+        async function postItem() {
+            let name = document.getElementById('name').value;
+            let price = document.getElementById('price').value;
+            
+            if(!name || !price) return alert("Please fill all fields");
+
+            await fetch('/api/add_item', { 
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ 
+                    name, price, 
+                    category: document.getElementById('cat').value, 
+                    desc: document.getElementById('desc').value 
+                })
+            });
+            alert("Posted Successfully!"); 
+            loadItems('home');
+        }
+
+        // Start at Home
+        loadItems('home');
+    </script>
+</body>
+</html>
